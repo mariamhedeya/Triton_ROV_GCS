@@ -29,6 +29,27 @@ admin:
   # Shared secret. Prefer the TRITON_ADMIN_TOKEN environment variable.
   token: "change-me"
 
+# Phase 3: MNFLTY payload bridge client (TCP to the bottomside bridge) ---
+payloads:
+  host: "192.168.2.2"
+  port: 9200
+  connect_timeout: 3.0
+  reply_timeout: 1.0
+  heartbeat_interval: 1.0
+  heartbeat_misses: 3
+  backoff_initial: 0.5
+  backoff_max: 8.0
+
+# Phase 3: camera viewer (UDP JPEG from camera_streamer.py) -------------
+video:
+  enabled: true
+  bind: "0.0.0.0"
+  port: 5600
+  max_cameras: 4
+  offline_timeout: 2.0
+  overlay: true
+  max_in_flight: 2
+
 logging:
   level: INFO
   file: logs/rov.log

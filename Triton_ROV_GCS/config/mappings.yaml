@@ -9,6 +9,8 @@ joystick:
   #   arm:          {controller: 0, button: 9}
   #   disarm:       {controller: 0, button: 8}
   #   "mode:MANUAL": {controller: 0, button: 0}
+  #   "payload:gripper_a:close": {controller: 1, button: 4}
+  #   "payload:pump_a:forward:60": {controller: 1, button: 5}
   buttons: {}
 
   dpad:
@@ -41,3 +43,18 @@ keyboard:
     f3: MANUAL
     f4: STABILIZE
     f5: ALT_HOLD
+
+  # Payload keys: key -> payload:command[:param]
+  # payloads: gripper_a gripper_b pump_a pump_b
+  # commands: open close (grippers), forward reverse [speed 0-100] (pumps), stop
+  payloads:
+    z: gripper_a:open
+    x: gripper_a:close
+    c: gripper_b:open
+    v: gripper_b:close
+    r: pump_a:forward
+    y: pump_a:reverse
+    t: pump_a:stop
+    f: pump_b:forward
+    h: pump_b:reverse
+    g: pump_b:stop

@@ -20,6 +20,17 @@ DEFAULT_ACTIONS = {
     "f3": "mode:MANUAL",
     "f4": "mode:STABILIZE",
     "f5": "mode:ALT_HOLD",
+    # Payloads: "payload:<payload>:<command>[:<param>]"
+    "z": "payload:gripper_a:open",
+    "x": "payload:gripper_a:close",
+    "c": "payload:gripper_b:open",
+    "v": "payload:gripper_b:close",
+    "r": "payload:pump_a:forward",
+    "y": "payload:pump_a:reverse",
+    "t": "payload:pump_a:stop",
+    "f": "payload:pump_b:forward",
+    "h": "payload:pump_b:reverse",
+    "g": "payload:pump_b:stop",
 }
 
 
@@ -35,7 +46,7 @@ class KeyboardManager:
         }
 
         # One-shot action keys
-        if "actions" in config or "modes" in config:
+        if "actions" in config or "modes" in config or "payloads" in config:
             self.action_keys = {
                 str(key).lower(): action
                 for action, key in (config.get("actions") or {}).items()
@@ -43,6 +54,10 @@ class KeyboardManager:
             self.action_keys.update({
                 str(key).lower(): f"mode:{mode}"
                 for key, mode in (config.get("modes") or {}).items()
+            })
+            self.action_keys.update({
+                str(key).lower(): f"payload:{spec}"
+                for key, spec in (config.get("payloads") or {}).items()
             })
         else:
             self.action_keys = dict(DEFAULT_ACTIONS)

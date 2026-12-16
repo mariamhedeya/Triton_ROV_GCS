@@ -9,6 +9,8 @@ from core.event_bus import EventBus
 from core.input_manager import InputManager
 from utils.logger import setup_logger
 from vehicle.mavlink_link import MavlinkLink
+from vehicle.payload_client import PayloadClient
+from vehicle.video_viewer import VideoViewer
 
 
 def render_vehicle(vehicle):
@@ -44,6 +46,51 @@ def render_vehicle(vehicle):
 
     for alert in vehicle["alerts"].values():
         print(f"*** ALERT [{alert['level'].upper()}]: {alert['message']} ***")
+
+
+def render_payloads(payloads):
+
+    print("\nPAYLOADS:")
+
+    link = payloads["link"]
+
+    if link:
+        print(f"Link: {link['state'].upper()} ({link['detail']})")
+    else:
+        print("Link: starting")
+
+    status = payloads["status"]
+
+    if status:
+        active = [n for n, on in status["active"].items() if on]
+        print(f"Active: {', '.join(active) if active else 'none'}")
+
+        if status["watchdog_tripped"]:
+            print("*** ALERT: payload watchdog stopped the payloads ***")
+
+    result = payloads["last_result"]
+
+    if result:
+        outcome = "OK" if result["success"] else "FAILED"
+        print(f"Last command: {result['payload']} {result['action']} "
+              f"-> {outcome} ({result['detail']})")
+
+
+def render_cameras(cameras):
+
+    print("\nCAMERAS:")
+
+    if not cameras:
+        print("No streams received")
+
+    for camera_id in sorted(cameras):
+        status = cameras[camera_id]
+
+        if status["online"]:
+            print(f"Camera {camera_id}: ONLINE {status['fps']:.0f} FPS "
+                  f"~{status['latency_ms']:.0f} ms")
+        else:
+            print(f"Camera {camera_id}: OFFLINE")
 
 
 def main():
@@ -83,6 +130,9 @@ def main():
         "alerts": {}
     }
 
+    payloads = {"link": None, "status": None, "last_result": None}
+    cameras = {}
+
     def handle_input(data):
         latest_data["value"] = data
 
@@ -99,6 +149,14 @@ def main():
         "command_result", lambda d: vehicle.update(last_result=d)
     )
     event_bus.subscribe("alert", handle_alert)
+    event_bus.subscribe("payload_link", lambda d: payloads.update(link=d))
+    event_bus.subscribe("payload_status", lambda d: payloads.update(status=d))
+    event_bus.subscribe(
+        "payload_result", lambda d: payloads.update(last_result=d)
+    )
+    event_bus.subscribe(
+        "camera_status", lambda d: cameras.__setitem__(d["camera_id"], d)
+    )
 
     input_config = settings["input"]
     vehicle_config = settings["vehicle"]
@@ -127,6 +185,25 @@ def main():
     event_bus.subscribe("motion_command", link.set_motion)
     event_bus.subscribe("vehicle_action", link.handle_action)
 
+    # Phase 3: payloads (MNFLTY bridge) and cameras
+    payload_config = settings["payloads"]
+    payload_client = PayloadClient(event_bus=event_bus, **payload_config)
+    event_bus.subscribe("payload_action", payload_client.handle_action)
+
+    video_config = settings["video"]
+    video_viewer = None
+
+    if video_config.get("enabled", True):
+        video_viewer = VideoViewer(
+            event_bus,
+            port=video_config["port"],
+            bind=video_config["bind"],
+            max_cameras=video_config["max_cameras"],
+            offline_timeout=video_config["offline_timeout"],
+            overlay=video_config["overlay"],
+            max_in_flight=video_config["max_in_flight"]
+        )
+
     input_manager = InputManager(
         event_bus=event_bus,
         polling_rate=input_config["polling_rate"],
@@ -136,6 +213,11 @@ def main():
     )
 
     link.start()
+    payload_client.start()
+
+    if video_viewer:
+        video_viewer.start()
+
     input_manager.start()
 
     logger.info("Input system and vehicle link running")
@@ -157,6 +239,8 @@ def main():
                 print("=" * 45)
 
                 render_vehicle(vehicle)
+                render_payloads(payloads)
+                render_cameras(cameras)
 
                 data = latest_data["value"]
 
@@ -195,6 +279,11 @@ def main():
     finally:
 
         input_manager.stop()
+        payload_client.stop()
+
+        if video_viewer:
+            video_viewer.stop()
+
         link.stop()
 
         logger.info("Triton ROV GCS stopped")

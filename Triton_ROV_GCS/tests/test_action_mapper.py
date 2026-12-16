@@ -73,3 +73,18 @@ def test_button_fires_once_per_press_and_keyboard_actions_pass_through():
 def test_parse_action():
     assert parse_action("disarm") == {"action": "disarm"}
     assert parse_action("mode:ALT_HOLD") == {"action": "set_mode", "mode": "ALT_HOLD"}
+
+
+def test_payload_actions_go_to_payload_event():
+    from core.action_mapper import parse_payload_action
+    bus = EventBus()
+    payload, vehicle = collect(bus, "payload_action"), collect(bus, "vehicle_action")
+    mapper = ActionMapper(bus, button_mapping={
+        "payload:pump_a:forward:60": {"controller": 0, "button": 0}})
+    mapper.handle_input(make_data(c0={"buttons": [True]}, actions=["payload:gripper_b:close", "arm"]))
+    bus.process_events()
+    assert payload == [
+        {"payload": "pump_a", "command": "forward", "param": 60},
+        {"payload": "gripper_b", "command": "close", "param": None}]
+    assert vehicle == [{"action": "arm"}]
+    assert parse_payload_action("payload:pump_b:stop")["param"] is None

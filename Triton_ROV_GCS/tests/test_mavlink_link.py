@@ -1,6 +1,5 @@
 """Link logic against a fake flight controller (no hardware, no threads)."""
 
-from types import SimpleNamespace
 
 from pymavlink import mavutil
 

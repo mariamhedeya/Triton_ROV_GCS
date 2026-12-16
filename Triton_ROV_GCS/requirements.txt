@@ -2,5 +2,8 @@ pygame>=2.6.1
 PyYAML>=6.0
 pynput>=1.7
 pymavlink>=2.4.41
+pyserial>=3.5
+numpy>=1.26
+opencv-python>=4.8   # use opencv-python-headless on the bottomside computer
 pytest>=8.0
 ruff

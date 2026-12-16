@@ -3,6 +3,7 @@
 Subscribes to "input_update" and publishes:
   motion_command  {surge, sway, heave, yaw, timestamp}   every update
   vehicle_action  {action: arm|disarm|set_mode, mode?}   on button edges
+  payload_action  {payload, command, param}  for "payload:<name>:<cmd>[:<n>]"
 """
 
 DEFAULT_MOTION = {
@@ -23,6 +24,13 @@ KEYBOARD_AXES = {
 
 def clamp(value, low=-1.0, high=1.0):
     return max(low, min(high, value))
+
+
+def parse_payload_action(name):
+    """'payload:pump_a:forward:60' -> payload_action event data."""
+    parts = name.split(":")
+    param = int(parts[3]) if len(parts) > 3 else None
+    return {"payload": parts[1], "command": parts[2], "param": param}
 
 
 def parse_action(name):
@@ -62,7 +70,15 @@ class ActionMapper:
         )
 
         for action in actions:
-            self.event_bus.publish("vehicle_action", parse_action(action))
+            if action.startswith("payload:"):
+                try:
+                    self.event_bus.publish(
+                        "payload_action", parse_payload_action(action)
+                    )
+                except (IndexError, ValueError):
+                    pass                    # malformed mapping, ignore
+            else:
+                self.event_bus.publish("vehicle_action", parse_action(action))
 
     @staticmethod
     def _keyboard(keyboard, name):
