@@ -10,6 +10,25 @@ input:
 keyboard:
   enabled: true
 
+# Phase 2: MAVLink link (MAVProxy output) -----------------------------
+vehicle:
+  # GCS listens here; start MAVProxy with --out=udp:<GCS_IP>:14550
+  connection: "udpin:0.0.0.0:14550"
+  source_system: 255
+  manual_control_rate: 20      # Hz, MANUAL_CONTROL send rate
+  heartbeat_timeout: 3.0       # s without heartbeat -> link failsafe
+  input_timeout: 0.5           # s without input -> input failsafe
+  command_timeout: 3.0         # s to wait for ACK / heartbeat
+  command_retries: 2
+
+# Admin channel: separate port from MAVLink (R33/R34) -----------------
+admin:
+  host: "192.168.2.2"
+  port: 9100
+  timeout: 5.0
+  # Shared secret. Prefer the TRITON_ADMIN_TOKEN environment variable.
+  token: "change-me"
+
 logging:
   level: INFO
   file: logs/rov.log

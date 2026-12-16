@@ -14,7 +14,8 @@ class InputManager:
         event_bus,
         polling_rate=50,
         deadzone=0.10,
-        axis_mapping=None
+        axis_mapping=None,
+        keyboard_mapping=None
     ):
 
         self.event_bus = event_bus
@@ -22,7 +23,7 @@ class InputManager:
         self.deadzone = deadzone
         self.axis_mapping = axis_mapping
 
-        self.keyboard = KeyboardManager()
+        self.keyboard = KeyboardManager(keyboard_mapping)
 
         self.running = threading.Event()
         self.thread = None
@@ -69,6 +70,7 @@ class InputManager:
                 input_data = {
                     "controllers": controllers,
                     "keyboard": keyboard_state,
+                    "actions": self.keyboard.pop_actions(),
                     "timestamp": time.time()
                 }
 

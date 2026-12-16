@@ -4,13 +4,40 @@ joystick:
     horizontal: 0
     vertical: 1
 
+  # One-shot actions on a button press. Find your button numbers with
+  # test_controller.py / the "Buttons" list on screen, then uncomment:
+  #   arm:          {controller: 0, button: 9}
+  #   disarm:       {controller: 0, button: 8}
+  #   "mode:MANUAL": {controller: 0, button: 0}
   buttons: {}
 
   dpad:
     enabled: true
+
+# Which controller/axis drives each degree of freedom.
+# controller = 0 is the first connected device, 1 the second, ...
+# axis is a name from joystick.axes above (or a raw axis number).
+motion:
+  surge: {controller: 0, axis: vertical, invert: true}
+  sway:  {controller: 0, axis: horizontal}
+  heave: {controller: 1, axis: vertical, invert: true}
+  yaw:   {controller: 1, axis: horizontal}
 
 keyboard:
   forward: up
   backward: down
   left: left
   right: right
+  ascend: w
+  descend: s
+  yaw_left: a
+  yaw_right: d
+
+  actions:
+    arm: f1
+    disarm: f2
+
+  modes:
+    f3: MANUAL
+    f4: STABILIZE
+    f5: ALT_HOLD

@@ -1,32 +1,76 @@
 
-from pynput import keyboard
 import threading
+from collections import deque
+
+DEFAULT_KEYS = {
+    "forward": "up",
+    "backward": "down",
+    "left": "left",
+    "right": "right",
+    "ascend": "w",
+    "descend": "s",
+    "yaw_left": "a",
+    "yaw_right": "d",
+}
+
+# One-shot actions: key name -> action string understood by ActionMapper
+DEFAULT_ACTIONS = {
+    "f1": "arm",
+    "f2": "disarm",
+    "f3": "mode:MANUAL",
+    "f4": "mode:STABILIZE",
+    "f5": "mode:ALT_HOLD",
+}
 
 
 class KeyboardManager:
 
-    def __init__(self):
-        self.keys = {
-            "forward": False,
-            "backward": False,
-            "left": False,
-            "right": False
+    def __init__(self, config=None):
+        config = config or {}
+
+        # Hold-to-move keys: key name -> motion name
+        self.mapping = {
+            str(config.get(name, default)).lower(): name
+            for name, default in DEFAULT_KEYS.items()
         }
+
+        # One-shot action keys
+        if "actions" in config or "modes" in config:
+            self.action_keys = {
+                str(key).lower(): action
+                for action, key in (config.get("actions") or {}).items()
+            }
+            self.action_keys.update({
+                str(key).lower(): f"mode:{mode}"
+                for key, mode in (config.get("modes") or {}).items()
+            })
+        else:
+            self.action_keys = dict(DEFAULT_ACTIONS)
+
+        self.keys = {name: False for name in DEFAULT_KEYS}
+        self.held = set()
+        self.pending_actions = deque()
 
         self.lock = threading.Lock()
-
-        self.mapping = {
-            keyboard.Key.up: "forward",
-            keyboard.Key.down: "backward",
-            keyboard.Key.left: "left",
-            keyboard.Key.right: "right"
-        }
-
         self.listener = None
+
+    @staticmethod
+    def _key_name(key):
+        char = getattr(key, "char", None)
+
+        if char:
+            return char.lower()
+
+        name = getattr(key, "name", None)
+        return name.lower() if name else None
 
     def start(self):
         if self.listener is not None:
             return
+
+        # Imported here so the module (and its tests) load on machines
+        # without a display.
+        from pynput import keyboard
 
         self.listener = keyboard.Listener(
             on_press=self.on_press,
@@ -36,27 +80,56 @@ class KeyboardManager:
         self.listener.start()
 
     def on_press(self, key):
-        action = self.mapping.get(key)
+        name = self._key_name(key)
 
-        if action:
-            with self.lock:
-                self.keys[action] = True
+        if name is None:
+            return
+
+        with self.lock:
+            motion = self.mapping.get(name)
+
+            if motion:
+                self.keys[motion] = True
+
+            # Fire an action once per physical press (ignore auto-repeat)
+            action = self.action_keys.get(name)
+
+            if action and name not in self.held:
+                self.pending_actions.append(action)
+
+            self.held.add(name)
 
     def on_release(self, key):
-        action = self.mapping.get(key)
+        name = self._key_name(key)
 
-        if action:
-            with self.lock:
-                self.keys[action] = False
+        if name is None:
+            return
+
+        with self.lock:
+            motion = self.mapping.get(name)
+
+            if motion:
+                self.keys[motion] = False
+
+            self.held.discard(name)
 
     def get_state(self):
         with self.lock:
             return self.keys.copy()
 
+    def pop_actions(self):
+        with self.lock:
+            actions = list(self.pending_actions)
+            self.pending_actions.clear()
+            return actions
+
     def reset(self):
         with self.lock:
             for key in self.keys:
                 self.keys[key] = False
+
+            self.held.clear()
+            self.pending_actions.clear()
 
     def stop(self):
         self.reset()
