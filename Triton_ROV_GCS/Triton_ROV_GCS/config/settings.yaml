@@ -1,0 +1,74 @@
+
+input:
+  polling_rate: 50
+  deadzone: 0.10
+
+  controllers:
+    expected_count: 2
+    allow_hotplug: true
+
+keyboard:
+  enabled: true
+
+# Phase 2: MAVLink link (MAVProxy output) -----------------------------
+vehicle:
+  # GCS listens here; start MAVProxy with --out=udp:<GCS_IP>:14550
+  connection: "udpin:0.0.0.0:14550"
+  source_system: 255
+  manual_control_rate: 20      # Hz, MANUAL_CONTROL send rate
+  heartbeat_timeout: 3.0       # s without heartbeat -> link failsafe
+  input_timeout: 0.5           # s without input -> input failsafe
+  command_timeout: 3.0         # s to wait for ACK / heartbeat
+  command_retries: 2
+
+# Admin channel: separate port from MAVLink (R33/R34) -----------------
+admin:
+  host: "192.168.2.2"
+  port: 9100
+  timeout: 5.0
+  # Shared secret. Prefer the TRITON_ADMIN_TOKEN environment variable.
+  token: "change-me"
+
+# Phase 3: MNFLTY payload bridge client (TCP to the bottomside bridge) ---
+payloads:
+  host: "192.168.2.2"
+  port: 9200
+  connect_timeout: 3.0
+  reply_timeout: 1.0
+  heartbeat_interval: 1.0
+  heartbeat_misses: 3
+  backoff_initial: 0.5
+  backoff_max: 8.0
+
+# Phase 3: camera viewer (UDP JPEG from camera_streamer.py) -------------
+video:
+  enabled: true
+  bind: "0.0.0.0"
+  port: 5600
+  max_cameras: 4
+  offline_timeout: 2.0
+  overlay: true
+  max_in_flight: 2
+
+logging:
+  level: INFO
+  file: logs/rov.log
+  max_bytes: 1048576
+  backup_count: 3
+
+# Phase 4: operator GUI ---------------------------------------------------
+gui:
+  refresh_ms: 20               # event pump interval (GUI thread)
+  camera_grid: [2, 2]          # rows, columns
+  camera_stale_timeout: 1.0    # s without a frame -> "Camera Offline"
+  log_lines: 2000              # lines kept in the log panel
+  battery_warn_pct: 30
+  battery_critical_pct: 15
+  admin_poll_interval: 5.0
+  learn_timeout: 10.0          # s the Bindings screen waits for an input
+  targets:                     # bottomside host choices
+    - {name: "Tether (default)", host: "192.168.2.2"}
+    - {name: "This computer (simulator)", host: "127.0.0.1"}
+  mavlink_targets:             # MAVLink connection choices
+    - "udpin:0.0.0.0:14550"
+    - "udpin:127.0.0.1:14551"
